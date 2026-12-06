@@ -160,7 +160,7 @@ function Player() {
             className="player-iframe"
             allowFullScreen
             allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-            referrerPolicy="no-referrer"
+            referrerPolicy="origin"
           />
           <button
             className="fullscreen-btn"
