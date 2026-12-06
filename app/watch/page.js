@@ -112,7 +112,8 @@ function Player() {
     const e = episode || "1";
     embedUrl = `${VIDSRC_BASE}/embed/tv/${tmdbId}/${s}/${e}?ds_lang=${dsLang}`;
   } else {
-    embedUrl = `${VIDSRC_BASE}/embed/movie/${tmdbId}?ds_lang=${dsLang}`;
+    // vidsrc.mov film embed'i query string gorunce ID'yi dusuruyor (embed/movie//)
+    embedUrl = `${VIDSRC_BASE}/embed/movie/${tmdbId}`;
   }
 
   const title = detail?.title || detail?.name || "";
