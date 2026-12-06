@@ -32,6 +32,23 @@ function Player() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const playerRef = useRef(null);
 
+  // ?debug=1: player mesajlarini ekranda goster (DevTools acilinca player google'a yonlendiriyor)
+  const debug = searchParams.get("debug") === "1";
+  const [debugEvents, setDebugEvents] = useState([]);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!debug) return;
+    const t = setInterval(() => setDebugEvents([...(window.__playerEvents || [])]), 1000);
+    return () => clearInterval(t);
+  }, [debug]);
+  const copyDebug = () => {
+    const text = JSON.stringify(window.__playerEvents || [], null, 1);
+    navigator.clipboard?.writeText(text).then(
+      () => { setCopied(true); setTimeout(() => setCopied(false), 2000); },
+      () => window.prompt("Kopyala:", text)
+    );
+  };
+
   // Toggle native browser fullscreen on the player container
   const toggleFullscreen = useCallback(() => {
     if (!playerRef.current) return;
@@ -228,6 +245,28 @@ function Player() {
 
   return (
     <div className="player-page">
+      {debug && (
+        <div
+          style={{
+            position: "fixed", left: 8, bottom: 8, zIndex: 9999, width: 420, maxWidth: "calc(100vw - 16px)",
+            maxHeight: "40vh", overflow: "auto", background: "rgba(0,0,0,0.85)", color: "#0f0",
+            font: "11px/1.4 monospace", padding: 8, borderRadius: 6, border: "1px solid #333",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4, color: "#fff" }}>
+            <span>player mesajlari: {debugEvents.length}</span>
+            <button onClick={copyDebug} style={{ cursor: "pointer" }}>
+              {copied ? "Kopyalandi" : "Hepsini kopyala"}
+            </button>
+          </div>
+          {debugEvents.length === 0 && <div style={{ color: "#aaa" }}>Henuz mesaj yok. Videoyu baslat.</div>}
+          {debugEvents.slice(-30).map((m, i) => (
+            <div key={i} style={{ wordBreak: "break-all" }}>
+              {typeof m.data === "object" ? JSON.stringify(m.data) : String(m.data)}
+            </div>
+          ))}
+        </div>
+      )}
       {/* Top bar */}
       <div className="player-topbar">
         <button className="back-btn" onClick={() => router.push("/")}>
