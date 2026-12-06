@@ -4,7 +4,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import Image from "next/image";
 
-const VIDSRC_BASE = "https://vidsrc.mov";
+const EMBED_BASE = "https://embedmaster.link";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w300";
 
 function Player() {
@@ -21,16 +21,7 @@ function Player() {
   const [selectedSeason, setSelectedSeason] = useState(Number(season) || 1);
   const [showEpisodes, setShowEpisodes] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [dsLang, setDsLang] = useState("tr");
   const playerRef = useRef(null);
-
-  // Fetch locale for ds_lang
-  useEffect(() => {
-    fetch("/api/locale")
-      .then((r) => r.json())
-      .then((data) => { if (data.dsLang) setDsLang(data.dsLang); })
-      .catch(() => {});
-  }, []);
 
   // Toggle native browser fullscreen on the player container
   const toggleFullscreen = useCallback(() => {
@@ -110,10 +101,9 @@ function Player() {
   if (mediaType === "tv") {
     const s = season || "1";
     const e = episode || "1";
-    embedUrl = `${VIDSRC_BASE}/embed/tv/${tmdbId}/${s}/${e}?ds_lang=${dsLang}`;
+    embedUrl = `${EMBED_BASE}/tv/${tmdbId}/${s}/${e}`;
   } else {
-    // vidsrc.mov film embed'i query string gorunce ID'yi dusuruyor (embed/movie//)
-    embedUrl = `${VIDSRC_BASE}/embed/movie/${tmdbId}`;
+    embedUrl = `${EMBED_BASE}/movie/${tmdbId}`;
   }
 
   const title = detail?.title || detail?.name || "";
@@ -159,8 +149,7 @@ function Player() {
             src={embedUrl}
             className="player-iframe"
             allowFullScreen
-            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-            referrerPolicy="origin"
+            allow="autoplay *; fullscreen *; picture-in-picture *; encrypted-media *"
           />
           <button
             className="fullscreen-btn"
