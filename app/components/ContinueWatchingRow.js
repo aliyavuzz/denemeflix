@@ -62,6 +62,15 @@ export default function ContinueWatchingRow() {
                   <span>{item.title}</span>
                 </div>
               )}
+              {item.progress?.duration > 0 && (
+                <span className="continue-card__progress" aria-hidden="true">
+                  <span
+                    style={{
+                      width: `${Math.min(100, (item.progress.time / item.progress.duration) * 100)}%`,
+                    }}
+                  />
+                </span>
+              )}
               <span className="content-row__card-title">
                 {item.title}
                 {item.type === "tv" && item.season && item.episode

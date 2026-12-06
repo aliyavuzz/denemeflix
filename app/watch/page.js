@@ -3,6 +3,15 @@
 import { useSearchParams, useRouter } from "next/navigation";
 import { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import Image from "next/image";
+import {
+  STORAGE_KEY,
+  readContinueWatching,
+  sameEpisode,
+  getProgress,
+  saveProgress,
+  markFinished,
+  isResumable,
+} from "../lib/watchProgress";
 
 const EMBED_BASE = "https://embedmaster.link";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w300";
@@ -62,12 +71,11 @@ function Player() {
   useEffect(() => {
     if (!tmdbId || !detail) return;
     try {
-      const STORAGE_KEY = "continue_watching";
-      const raw = localStorage.getItem(STORAGE_KEY);
-      const current = raw ? JSON.parse(raw) : [];
-      const filtered = current.filter(
-        (item) => !(item.id === Number(tmdbId) && item.type === mediaType)
+      const current = readContinueWatching();
+      const existing = current.find(
+        (item) => item.id === Number(tmdbId) && item.type === mediaType
       );
+      const filtered = current.filter((item) => item !== existing);
       const payload = {
         id: Number(tmdbId),
         type: mediaType,
@@ -80,10 +88,105 @@ function Player() {
         payload.season = Number(season) || 1;
         payload.episode = Number(episode) || 1;
       }
+      // Ayni film/bolumse kaldigi saniyeyi koru
+      if (existing?.progress && sameEpisode(existing, payload.season, payload.episode)) {
+        payload.progress = existing.progress;
+      }
       const updated = [payload, ...filtered].slice(0, 20);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
     } catch {}
   }, [tmdbId, mediaType, detail, season, episode]);
+
+  // Kaldigi yerden devam: player'in postMessage olaylarini dinle
+  const iframeRef = useRef(null);
+  useEffect(() => {
+    if (!tmdbId) return;
+    const id = Number(tmdbId);
+    const s = mediaType === "tv" ? Number(season) || 1 : undefined;
+    const e = mediaType === "tv" ? Number(episode) || 1 : undefined;
+
+    const saved = getProgress(id, mediaType, s, e);
+    let resumeAt = isResumable(saved) ? saved.time : null;
+    let time = 0;
+    let duration = saved?.duration || 0;
+    let lastSave = 0;
+    let finished = false;
+    const seen = new Set();
+
+    const num = (v, ...keys) => {
+      if (typeof v === "number") return v;
+      if (typeof v === "string") return parseFloat(v);
+      if (v && typeof v === "object") {
+        for (const k of keys) if (v[k] != null) return parseFloat(v[k]);
+      }
+      return NaN;
+    };
+
+    const send = (command, value) => {
+      iframeRef.current?.contentWindow?.postMessage(
+        { source: "embedmaster_player_command", command, value },
+        "*"
+      );
+    };
+
+    const persist = () => {
+      if (!finished && time > 0) saveProgress(id, mediaType, s, e, time, duration);
+    };
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      markFinished(id, mediaType);
+    };
+
+    const onMessage = (ev) => {
+      const d = ev.data;
+      if (!d || d.source !== "embedmaster_player") return;
+      if (!seen.has(d.event)) {
+        seen.add(d.event);
+        console.debug("[player]", d.event, d.info);
+      }
+
+      if (d.event === "duration") {
+        const v = num(d.info, "duration");
+        if (v > 0) duration = v;
+        return;
+      }
+      if (d.event === "time" || d.event === "timeupdate") {
+        const t = num(d.info, "time", "currentTime", "position");
+        const dur = num(d.info, "duration");
+        if (dur > 0) duration = dur;
+        if (!(t >= 0)) return;
+        time = t;
+        // Ilk zaman bilgisi geldiginde kaldigi yere sar
+        if (resumeAt != null) {
+          if (t < resumeAt - 5) send("seek", resumeAt);
+          resumeAt = null;
+        }
+        if (duration > 0 && t / duration > 0.95) return finish();
+        if (Date.now() - lastSave > 5000) {
+          lastSave = Date.now();
+          persist();
+        }
+        return;
+      }
+      if (d.event === "play" && resumeAt != null) {
+        send("seek", resumeAt);
+        resumeAt = null;
+        return;
+      }
+      if (d.event === "pause") return persist();
+      if (d.event === "end" || d.event === "ended" || d.event === "finish") finish();
+    };
+
+    window.addEventListener("message", onMessage);
+    window.addEventListener("pagehide", persist);
+    return () => {
+      persist();
+      window.removeEventListener("message", onMessage);
+      window.removeEventListener("pagehide", persist);
+    };
+  }, [tmdbId, mediaType, season, episode]);
 
   if (!tmdbId) {
     return (
@@ -146,6 +249,7 @@ function Player() {
           className={`player-container ${showEpisodes && mediaType === "tv" ? "player-container--with-sidebar" : ""}`}
         >
           <iframe
+            ref={iframeRef}
             src={embedUrl}
             className="player-iframe"
             allowFullScreen

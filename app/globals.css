@@ -316,6 +316,21 @@ body {
   object-fit: cover;
 }
 
+.continue-card__progress {
+  display: block;
+  height: 3px;
+  margin-top: -6px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+
+.continue-card__progress > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
 .content-row__poster--empty {
   background: var(--surface);
   display: flex;
