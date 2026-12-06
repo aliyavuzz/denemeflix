@@ -127,6 +127,8 @@ function Player() {
     let time = 0;
     let duration = 0; // player bildirmeden asil video sayma (reklam ilerlemeyi ezmesin)
     let lastSave = 0;
+    let resumeTries = 0;
+    let lastSeek = 0;
     let finished = false;
     const seen = new Set();
 
@@ -185,15 +187,27 @@ function Player() {
       }
       if (d.event === "time" || d.event === "timeupdate") {
         const t = num(d.info, "time", "currentTime", "position");
-        const dur = num(d.info, "duration");
+        // info duz sayiysa sadece zamandir; sure ancak nesne icinde gelirse oradan okunur
+        const dur = typeof d.info === "object" ? num(d.info, "duration") : NaN;
         if (dur > 0) duration = dur;
         if (!(t >= 0) || !isMain()) return;
-        time = t;
-        // Ilk zaman bilgisi geldiginde kaldigi yere sar
+        // Kaldigi yere sar. Player ilk "time" (0.1) sonrasi kendisi seek 0.1 yapip
+        // bizim komutu eziyor; bu yuzden video gercekten ilerleyince (t >= 1) gonder,
+        // tutmadiysa 3 sn arayla en fazla 3 kez tekrar dene.
         if (resumeAt != null) {
-          if (t < resumeAt - 5) send("seek", resumeAt);
-          resumeAt = null;
+          if (t >= resumeAt - 10) {
+            resumeAt = null; // ulasildi
+          } else {
+            if (t >= 1 && resumeTries < 3 && Date.now() - lastSeek > 3000) {
+              resumeTries++;
+              lastSeek = Date.now();
+              send("seek", resumeAt);
+            }
+            if (resumeTries >= 3 && Date.now() - lastSeek > 3000) resumeAt = null; // vazgec
+            return; // sarma bitene kadar ilerlemeyi kaydetme (kayitli yeri ezmesin)
+          }
         }
+        time = t;
         if (duration > 0 && t / duration > 0.95) return finish();
         if (Date.now() - lastSave > 5000) {
           lastSave = Date.now();
