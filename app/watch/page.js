@@ -108,7 +108,7 @@ function Player() {
     const saved = getProgress(id, mediaType, s, e);
     let resumeAt = isResumable(saved) ? saved.time : null;
     let time = 0;
-    let duration = saved?.duration || 0;
+    let duration = 0; // player bildirmeden asil video sayma (reklam ilerlemeyi ezmesin)
     let lastSave = 0;
     let finished = false;
     const seen = new Set();
@@ -130,22 +130,36 @@ function Player() {
     };
 
     const persist = () => {
-      if (!finished && time > 0) saveProgress(id, mediaType, s, e, time, duration);
+      if (!finished && time > 0 && duration >= 300) saveProgress(id, mediaType, s, e, time, duration);
     };
 
+    // Reklam/trailer gibi kisa videolari asil icerik sanmamak icin
+    const MIN_DURATION = 300;
+    const isMain = () => duration >= MIN_DURATION;
+
     const finish = () => {
-      if (finished) return;
+      if (finished || duration < 600) return;
       finished = true;
       markFinished(id, mediaType);
     };
 
+    let logged = 0;
+    window.__playerEvents = [];
+
     const onMessage = (ev) => {
-      const d = ev.data;
-      if (!d || d.source !== "embedmaster_player") return;
-      if (!seen.has(d.event)) {
-        seen.add(d.event);
-        console.debug("[player]", d.event, d.info);
+      if (ev.origin === window.location.origin) return;
+      let d = ev.data;
+      if (typeof d === "string") {
+        try { d = JSON.parse(d); } catch { /* duz metin */ }
       }
+      // Teshis icin: ilk 40 mesaji oldugu gibi logla, hepsini window.__playerEvents'te tut
+      if (window.__playerEvents.length < 300) window.__playerEvents.push({ origin: ev.origin, data: d });
+      if (logged < 40) {
+        logged++;
+        console.log("[player]", ev.origin, typeof d === "object" ? JSON.stringify(d) : d);
+      }
+      if (!d || typeof d !== "object" || !d.event) return;
+      if (d.source && d.source !== "embedmaster_player") return;
 
       if (d.event === "duration") {
         const v = num(d.info, "duration");
@@ -156,7 +170,7 @@ function Player() {
         const t = num(d.info, "time", "currentTime", "position");
         const dur = num(d.info, "duration");
         if (dur > 0) duration = dur;
-        if (!(t >= 0)) return;
+        if (!(t >= 0) || !isMain()) return;
         time = t;
         // Ilk zaman bilgisi geldiginde kaldigi yere sar
         if (resumeAt != null) {
@@ -168,11 +182,6 @@ function Player() {
           lastSave = Date.now();
           persist();
         }
-        return;
-      }
-      if (d.event === "play" && resumeAt != null) {
-        send("seek", resumeAt);
-        resumeAt = null;
         return;
       }
       if (d.event === "pause") return persist();

@@ -39,17 +39,13 @@ export function saveProgress(id, type, season, episode, time, duration) {
   write(items);
 }
 
-/** Film bitti: listeden cikar. Dizi bolumu bitti: ilerlemeyi sifirla. */
+/** Izleme bitti: kaydi silme (reklam/trailer "end" olaylari yaniltabiliyor), sadece ilerlemeyi sifirla. */
 export function markFinished(id, type) {
   const items = read();
-  if (type === "movie") {
-    write(items.filter((i) => !(i.id === id && i.type === type)));
-  } else {
-    const item = items.find((i) => i.id === id && i.type === type);
-    if (item) {
-      delete item.progress;
-      write(items);
-    }
+  const item = items.find((i) => i.id === id && i.type === type);
+  if (item && item.progress) {
+    delete item.progress;
+    write(items);
   }
 }
 
