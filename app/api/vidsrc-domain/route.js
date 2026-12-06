@@ -14,7 +14,7 @@
  * Sonuç 1 saat cache'lenir.
  */
 
-const DEFAULT_DOMAIN = "https://vidsrc-embed.su";
+const DEFAULT_DOMAIN = "https://vidsrc.mov";
 
 export const revalidate = 3600;
 

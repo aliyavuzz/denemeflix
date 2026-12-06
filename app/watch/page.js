@@ -4,7 +4,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import Image from "next/image";
 
-const VIDSRC_BASE = "https://vidsrc-embed.ru";
+const VIDSRC_BASE = "https://vidsrc.mov";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w300";
 
 function Player() {
@@ -110,9 +110,9 @@ function Player() {
   if (mediaType === "tv") {
     const s = season || "1";
     const e = episode || "1";
-    embedUrl = `${VIDSRC_BASE}/embed/tv?tmdb=${tmdbId}&season=${s}&episode=${e}&ds_lang=${dsLang}`;
+    embedUrl = `${VIDSRC_BASE}/embed/tv/${tmdbId}/${s}/${e}?ds_lang=${dsLang}`;
   } else {
-    embedUrl = `${VIDSRC_BASE}/embed/movie?tmdb=${tmdbId}&ds_lang=${dsLang}`;
+    embedUrl = `${VIDSRC_BASE}/embed/movie/${tmdbId}?ds_lang=${dsLang}`;
   }
 
   const title = detail?.title || detail?.name || "";
